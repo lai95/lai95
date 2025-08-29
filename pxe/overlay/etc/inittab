@@ -1,0 +1,8 @@
+::sysinit:/sbin/openrc default
+# Serial console
+::respawn:/sbin/getty -L 115200 ttyS0 vt100
+# Local service hook
+# OpenRC local
+#
+# Run scripts in /etc/local.d/*.start on boot and *.stop on shutdown
+::once:/etc/init.d/local start

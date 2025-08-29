@@ -1,0 +1,31 @@
+#!/bin/sh
+# Runs on boot to collect telemetry and upload
+
+# wait for network
+for i in 1 2 3 4 5; do
+	ping -c1 -W1 1.1.1.1 && break
+	sleep 1
+done
+
+SRG_URL="${srg_url:-http://srg.example.local:8000/telemetry/upload}"
+OUT="/root/telemetry_$(date -u +%Y%m%d_%H%M%S).log"
+
+apk add --no-cache lshw ipmitool util-linux pciutils usbutils || true
+
+{
+	echo "serial=$(cat /sys/class/dmi/id/product_serial 2>/dev/null || echo NA)"
+	echo "equipment_type=Server"
+	echo "wh_code=NA"
+	echo "lshw=$(lshw -short 2>/dev/null | sed 's/\t/ /g' | tr -d '\r' | head -n 100 | base64 -w0)"
+	echo "bmc=$(ipmitool mc info 2>/dev/null | tr -d '\r' | base64 -w0)"
+} > "$OUT"
+
+# Try HTTP POST
+if command -v wget >/dev/null 2>&1; then
+	wget --header="Content-Type: text/plain" --post-file="$OUT" "$SRG_URL" -O - || true
+elif command -v curl >/dev/null 2>&1; then
+	curl -sSf -H "Content-Type: text/plain" --data-binary @"$OUT" "$SRG_URL" || true
+fi
+
+# Also drop to console for visibility
+cat "$OUT"

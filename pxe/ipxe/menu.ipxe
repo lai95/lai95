@@ -1,0 +1,39 @@
+#!ipxe
+
+set menu-timeout 5000
+set submenu-timeout 5000
+
+iseq ${platform} pcbios && set arch bios || set arch efi
+
+:menu
+menu SRG PXE Menu
+item --key t telemetry  Telemetry Tools (Alpine Linux)
+item --key s shell      iPXE Shell
+choose --timeout ${menu-timeout} --default telemetry selected || goto cancel
+goto ${selected}
+
+:telemetry
+# Adjust to your HTTP server
+set mirror http://pxe.example.local/alpine
+set version v3.20
+set flavor standard
+
+# Kernel and initramfs
+kernel ${mirror}/${version}/releases/x86_64/netboot/vmlinuz-lts ip=dhcp nomodeset console=tty0 console=ttyS0,115200n8
+initrd ${mirror}/${version}/releases/x86_64/netboot/initramfs-lts
+
+# Apply our overlay (apkovl) to autoconfigure and run telemetry script
+imgfetch ${mirror}/apkovl/telemetry.apkovl.tar.gz
+
+# Pass SRG backend upload URL to the init via kernel cmdline
+set srg_url http://srg.example.local:8000/telemetry/upload
+boot || goto failed
+
+:shell
+shell
+
+:failed
+prompt Press any key to return to menu... && goto menu
+
+:cancel
+exit
